@@ -1,5 +1,6 @@
 #include <iostream>
 #include <opencv2/opencv.hpp>
+#include <fstream>
 
 struct Detection{
         int class_id;
@@ -25,7 +26,7 @@ void load_net(cv::dnn::Net & net) {
 std::vector<std::string> load_class_list()
 {
     std::vector<std::string> class_list;
-    std::ifstream ifs("labels.txt");
+    std::ifstream ifs("D:/Repositorios/Laser-Turet/src/server/labels.txt");
     std::string line;
     while (getline(ifs, line))
     {
@@ -43,7 +44,7 @@ cv::Mat format_yolov5(const cv::Mat &source) {
     return result;
 }
 
-void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &classNam)
+void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &className)
 {
     cv::Mat blob;
     // Format the input image to fit the model input requirements
@@ -127,7 +128,7 @@ int main(int, char **){
         cap.read(img);
         detection(img, net, output, class_list);
         cv::imshow("Output", img);
-        waitKey(1);
+        cv::waitKey(1);
     }
 
     return 0;
