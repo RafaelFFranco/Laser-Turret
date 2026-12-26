@@ -1,0 +1,3 @@
+D:/Repositorios/Laser-Turet/src/server/out/build/Clang 23.1.8 x86_64-w64-windows-gnu (clang64)/CMakeFiles/Laser-Turret-Tracker.dir
+D:/Repositorios/Laser-Turet/src/server/out/build/Clang 23.1.8 x86_64-w64-windows-gnu (clang64)/CMakeFiles/edit_cache.dir
+D:/Repositorios/Laser-Turet/src/server/out/build/Clang 23.1.8 x86_64-w64-windows-gnu (clang64)/CMakeFiles/rebuild_cache.dir

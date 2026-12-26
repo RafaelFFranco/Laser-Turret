@@ -1,0 +1,8 @@
+[
+{
+  "directory": "D:/Repositorios/Laser-Turet/src/server/out/build/Clang 23.1.8 x86_64-w64-windows-gnu (clang64)",
+  "command": "C:\\msys64\\clang64\\bin\\clang++.exe   -g -o CMakeFiles\\Laser-Turret-Tracker.dir\\main.cpp.obj -c D:\\Repositorios\\Laser-Turet\\src\\server\\main.cpp",
+  "file": "D:/Repositorios/Laser-Turet/src/server/main.cpp",
+  "output": "CMakeFiles/Laser-Turret-Tracker.dir/main.cpp.obj"
+}
+]

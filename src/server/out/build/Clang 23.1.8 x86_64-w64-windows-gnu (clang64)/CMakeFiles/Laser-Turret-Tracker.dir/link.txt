@@ -1,0 +1,3 @@
+C:\CMake\bin\cmake.exe -E rm -f CMakeFiles\Laser-Turret-Tracker.dir/objects.a
+C:\msys64\clang64\bin\llvm-ar.exe qc CMakeFiles\Laser-Turret-Tracker.dir/objects.a @CMakeFiles\Laser-Turret-Tracker.dir\objects1.rsp
+C:\msys64\clang64\bin\clang++.exe -g -Wl,--whole-archive CMakeFiles\Laser-Turret-Tracker.dir/objects.a -Wl,--no-whole-archive -o Laser-Turret-Tracker.exe -Wl,--out-implib,libLaser-Turret-Tracker.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\Laser-Turret-Tracker.dir\linkLibs.rsp
