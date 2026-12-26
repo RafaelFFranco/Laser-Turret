@@ -1,3 +1,0 @@
-D:/Repositorios/Laser-Turet/src/server/build/CMakeFiles/Laser-Turret-Tracker.dir
-D:/Repositorios/Laser-Turet/src/server/build/CMakeFiles/edit_cache.dir
-D:/Repositorios/Laser-Turet/src/server/build/CMakeFiles/rebuild_cache.dir
