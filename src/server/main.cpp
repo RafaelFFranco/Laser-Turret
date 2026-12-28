@@ -13,6 +13,7 @@ const float INPUT_HEIGHT = 640.0;
 const float SCORE_THRESHOLD = 0.5;
 const float NMS_THRESHOLD = 0.5;
 const float CONFIDENCE_THRESHOLD = 0.5;
+const int steps_per_revolution = 4096;
 
 void load_net(cv::dnn::Net & net) {
     // model
@@ -44,8 +45,30 @@ cv::Mat format_yolov5(const cv::Mat &source) {
     return result;
 }
 
+std::vector<int> getStepValues(cv::Point &pointA, cv::Point &pointB, int horizontalFov, int verticalFov, cv::Size &imageSize) {
+    int errorX = pointB.x - pointA.x;
+    int errorY = pointB.y - pointA.y;
+
+    int angleX = errorX * (horizontalFov / imageSize.width);
+    int angleY = errorY * (verticalFov / imageSize.height);
+
+    int stepX = std::round(angleX * (steps_per_revolution / 360));
+    int stepY = std::round(angleY * (steps_per_revolution / 360));
+
+    return {stepX, stepY};
+}
+
+bool sendStepsToArduino(std::vector<int> &steps) {
+   
+    return true;
+}
+
 void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &className)
 {
+    cv::Point2f center;
+    center.x = image.size().width / 2;
+    center.y = image.size().height / 2;
+
     cv::Mat blob;
     // Format the input image to fit the model input requirements
 
