@@ -1,19 +1,25 @@
 #include <iostream>
 #include <opencv2/opencv.hpp>
 #include <fstream>
+#include <windows.h>
 
-struct Detection{
-    int class_id;
-    float confidence;
-    cv::Rect box;
-};
-
+    
+const double PI = 3.14159265358979323846;
 const float INPUT_WIDTH = 640.0;
 const float INPUT_HEIGHT = 640.0;
 const float SCORE_THRESHOLD = 0.5;
 const float NMS_THRESHOLD = 0.5;
 const float CONFIDENCE_THRESHOLD = 0.5;
-const int steps_per_revolution = 4096;
+const int STEPS_PER_REVOLUTION = 4096;
+const double CAMERA_WIDTH = 240;
+const double CAMERA_HEIGHT = 160; 
+const int FX = 1371;
+const int FY = 1371;
+struct Detection{
+    int class_id;
+    float confidence;
+    cv::Rect box;
+};
 
 void load_net(cv::dnn::Net & net) {
     // model
@@ -45,25 +51,31 @@ cv::Mat format_yolov5(const cv::Mat &source) {
     return result;
 }
 
-std::vector<int> getStepValues(cv::Point &pointA, cv::Point &pointB, int horizontalFov, int verticalFov, cv::Size &imageSize) {
+std::vector<int> getStepValues(cv::Point &pointA, cv::Point &pointB, double horizontalFov, double verticalFov, cv::Size &imageSize) {
     int errorX = pointB.x - pointA.x;
     int errorY = pointB.y - pointA.y;
 
-    int angleX = errorX * (horizontalFov / imageSize.width);
-    int angleY = errorY * (verticalFov / imageSize.height);
+    double angleX = errorX * (horizontalFov / imageSize.width);
+    double angleY = errorY * (verticalFov / imageSize.height);
 
-    int stepX = std::round(angleX * (steps_per_revolution / 360));
-    int stepY = std::round(angleY * (steps_per_revolution / 360));
+    int stepX = std::round(angleX * (STEPS_PER_REVOLUTION / 360));
+    int stepY = std::round(angleY * (STEPS_PER_REVOLUTION / 360));
 
     return {stepX, stepY};
 }
 
-bool sendStepsToArduino(std::vector<int> &steps) {
-   
-    return true;
+std::vector<double> getFovValues(){
+    double horizontalFov = 2 * std::atan(CAMERA_WIDTH / (2 * FX)) * 180.0 / PI;
+    double verticalFov = 2 * std::atan(CAMERA_HEIGHT / (2 * FY)) * 180.0 / PI;
+    return {horizontalFov, verticalFov};
 }
 
-void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &className)
+void sendStepsToArduino(std::vector<int> &steps, std::ofstream &serial) {
+    serial << steps[0] << "," << steps[1] << "\n" << std::flush;
+    Sleep(1000);
+}
+
+void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &className, std::ofstream &serial)
 {
     cv::Point2f center;
     center.x = image.size().width / 2;
@@ -125,6 +137,9 @@ void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & out
     std::vector<int> nms_result;
     cv::dnn::NMSBoxes(boxes, confidences, SCORE_THRESHOLD, NMS_THRESHOLD, nms_result);
 
+    std::vector<int> steps;
+    std::vector<double> fovValues = getFovValues();
+
     // Draw the NMS filtered boxes and push results to output
     for (int i = 0; i < nms_result.size(); i++) {
         int idx = nms_result[i];
@@ -138,6 +153,9 @@ void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & out
         cv::rectangle(image, boxes[idx], cv::Scalar(0, 255, 0), 3);
         std::string label = className[class_ids[idx]];
         cv::putText(image, label, cv::Point(boxes[idx].x, boxes[idx].y - 5), cv::FONT_HERSHEY_SIMPLEX, 2, cv::Scalar(255, 255, 255), 2);
+
+        steps = getStepValues(center, cv::Point(boxes[idx].width / 2, boxes[idx].height / 2), fovValues[0], fovValues[1], image.size());
+        sendStepsToArduino(steps, serial);
     }
 }
 
@@ -148,6 +166,11 @@ void mouse_callback(int event, int x, int y, int flags, void* userdata) {
 }
 
 int main(int, char **){
+    std::system("mode COM3: BAUD=115200 PARITY=n DATA=8 STOP=1 dtr=on");
+    std::ofstream serial("\\\\.\\COM3");
+
+    if (!serial) return 0;
+
     std::vector<std::string> class_list = load_class_list();
 
     cv::VideoCapture cap(0);
@@ -160,7 +183,7 @@ int main(int, char **){
 
     while(true){
         cap.read(img);
-        detection(img, net, output, class_list);
+        detection(img, net, output, class_list, serial);
         cv::setMouseCallback("Output", mouse_callback, nullptr);
         line(img, cv::Point(0, 0), cv::Point(399, 399), cv::Scalar(0, 255, 0), 2);
         
