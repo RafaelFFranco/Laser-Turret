@@ -1,7 +1,16 @@
+
 #include <iostream>
 #include <opencv2/opencv.hpp>
 #include <fstream>
-#include <windows.h>
+#include <chrono>
+
+#ifdef _WIN32
+  #include <windows.h>
+#else
+  #include <fcntl.h>
+  #include <termios.h>
+  #include <unistd.h>
+#endif
 
     
 const double PI = 3.14159265358979323846;
@@ -23,7 +32,7 @@ struct Detection{
 
 void load_net(cv::dnn::Net & net) {
     // model
-    auto result = cv::dnn::readNet("D:/Repositorios/Laser-Turet/src/server/yolov5s.onnx");
+    auto result = cv::dnn::readNet("/Users/rafaelfranco/Documents/Repositorys/Laser-Turret/src/server/yolov5s.onnx");
     std::cout << "Running on CPU/n";
     result.setPreferableBackend(cv::dnn::DNN_BACKEND_OPENCV);
     result.setPreferableTarget(cv::dnn::DNN_TARGET_CPU);
@@ -33,7 +42,7 @@ void load_net(cv::dnn::Net & net) {
 std::vector<std::string> load_class_list()
 {
     std::vector<std::string> class_list;
-    std::ifstream ifs("D:/Repositorios/Laser-Turet/src/server/labels.txt");
+    std::ifstream ifs("/Users/rafaelfranco/Documents/Repositorys/Laser-Turret/src/server/labels.txt");
     std::string line;
     while (getline(ifs, line))
     {
@@ -51,15 +60,15 @@ cv::Mat format_yolov5(const cv::Mat &source) {
     return result;
 }
 
-std::vector<int> getStepValues(cv::Point &pointA, cv::Point &pointB, double horizontalFov, double verticalFov, cv::Size &imageSize) {
-    int errorX = pointB.x - pointA.x;
-    int errorY = pointB.y - pointA.y;
+std::vector<int> getStepValues(const cv::Point &pointA, const cv::Point &pointB, double horizontalFov, double verticalFov, const cv::Size &imageSize) {
+    const double CAMERA_HFOV = 160.0; // estimativa: ajuste para câmera
+    double focal = imageSize.width / (2 * std::tan(CAMERA_HFOV * PI / 360.0));
 
-    double angleX = errorX * (horizontalFov / imageSize.width);
-    double angleY = errorY * (verticalFov / imageSize.height);
+    double angleX = std::atan((pointB.x - pointA.x) / focal) * 180.0 / PI;
+    double angleY = std::atan((pointB.y - pointA.y) / focal) * 180.0 / PI;
 
-    int stepX = std::round(angleX * (STEPS_PER_REVOLUTION / 360));
-    int stepY = std::round(angleY * (STEPS_PER_REVOLUTION / 360));
+    int stepX = std::round(angleX * STEPS_PER_REVOLUTION / 360.0);
+    int stepY = std::round(angleY * STEPS_PER_REVOLUTION / 360.0);
 
     return {stepX, stepY};
 }
@@ -71,8 +80,13 @@ std::vector<double> getFovValues(){
 }
 
 void sendStepsToArduino(std::vector<int> &steps, std::ofstream &serial) {
+    static std::chrono::steady_clock::time_point ultimo;
+    auto agora = std::chrono::steady_clock::now();
+    if (agora - ultimo < std::chrono::seconds(1)) return; // ainda não passou 1 s
+    ultimo = agora;
+
+    std::cout << "Enviando: " << steps[0] << "," << steps[1] << std::endl;
     serial << steps[0] << "," << steps[1] << "\n" << std::flush;
-    Sleep(1000);
 }
 
 void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & output, const std::vector<std::string> &className, std::ofstream &serial)
@@ -154,7 +168,9 @@ void detection(cv::Mat & image, cv::dnn::Net & net, std::vector<Detection> & out
         std::string label = className[class_ids[idx]];
         cv::putText(image, label, cv::Point(boxes[idx].x, boxes[idx].y - 5), cv::FONT_HERSHEY_SIMPLEX, 2, cv::Scalar(255, 255, 255), 2);
 
-        steps = getStepValues(center, cv::Point(boxes[idx].width / 2, boxes[idx].height / 2), fovValues[0], fovValues[1], image.size());
+        cv::Point alvo(boxes[idx].x + boxes[idx].width / 2,
+                       boxes[idx].y + boxes[idx].height / 2);
+        steps = getStepValues(center, alvo, fovValues[0], fovValues[1], image.size());
         sendStepsToArduino(steps, serial);
     }
 }
@@ -166,8 +182,8 @@ void mouse_callback(int event, int x, int y, int flags, void* userdata) {
 }
 
 int main(int, char **){
-    std::system("mode COM3: BAUD=115200 PARITY=n DATA=8 STOP=1 dtr=on");
-    std::ofstream serial("\\\\.\\COM3");
+    std::ofstream serial("/dev/cu.usbserial-130");
+    std::system("stty -f /dev/cu.usbserial-130 115200 cs8 -parenb -cstopb");
 
     if (!serial) return 0;
 
@@ -187,6 +203,8 @@ int main(int, char **){
         cv::setMouseCallback("Output", mouse_callback, nullptr);
         line(img, cv::Point(0, 0), cv::Point(399, 399), cv::Scalar(0, 255, 0), 2);
         
+        cv::drawMarker(img, cv::Point(img.cols / 2, img.rows / 2),
+                       cv::Scalar(0, 0, 255), cv::MARKER_CROSS, 40, 2);
         cv::imshow("Output", img);
         cv::waitKey(1);
     }
